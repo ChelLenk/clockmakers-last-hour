@@ -282,7 +282,7 @@ export function drawDoor(ctx, state, t) {
     rr(ctx, r.x + 62, r.y + 40, 94, 64, 30); ctx.fillStyle = '#20344e'; ctx.fill();
     ctx.strokeStyle = PAL.brass; ctx.lineWidth = 3; ctx.stroke();
     drawMoth(ctx, r.x + r.w / 2, r.y + 72, 62, PAL.amber, 0.3);
-    text(ctx, 'LOCK 3 · MOTH DOOR', r.x + r.w / 2, r.y + 124, { size: 13, colour: PAL.brassLight, align: 'center' });
+    text(ctx, 'LOCK 5 · MOTH DOOR', r.x + r.w / 2, r.y + 124, { size: 13, colour: PAL.brassLight, align: 'center' });
     // moth dials
     mothColours(state).forEach((colour, i) => {
       const d = MOTH_DIALS[i];

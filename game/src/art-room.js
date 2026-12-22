@@ -253,7 +253,7 @@ export function drawLampGlow(ctx, state, t) {
 
 export function drawHover(ctx, state, t) {
   if (!state.hover || state.overlay) return;
-  const r = rect(state.hover);
+  const r = rect(state.hover, state.scene);
   if (!r) return;
   ctx.save();
   ctx.strokeStyle = `rgba(238,194,122,${0.55 + Math.sin(t * 5) * 0.25})`;

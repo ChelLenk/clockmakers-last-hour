@@ -1,20 +1,22 @@
-// HUD, inventory and overlays: the objective line and three lock pips up top;
-// the inventory of what you have found along the bottom; close-ups for the
-// drawer dial, the safe keypad and the painting clue; the journal; and the
-// dawn escape card. Buttons here are real click targets — input.js reads
-// the same rectangles this file exports.
+// HUD, inventory and overlays: the objective line and five lock pips up top,
+// room tabs (workshop / conservatory / vault annex) over the scene, the
+// inventory plus moth/achievement counters along the bottom; close-ups for
+// the drawer dial, the safe keypad and the painting clue; the journal; the
+// achievements panel; and the ending card. Buttons here are real click
+// targets — input.js reads the same rectangles this file exports.
 
 import { PAL, rr, circle, line, text, wrapText, drawSymbol, drawMoth, drawItemIcon, panelShadow } from './draw.js';
-import { PANEL, DIAL_WHEELS, KEYPAD_KEYS } from './layout.js';
-import { ITEMS, OBJECTIVES, DIAL_SYMBOLS, MOTH_HEX, VIEW } from './config.js';
-import { locksOpen, formatTime, hintReady, dialSymbols } from './state.js';
+import { PANEL, DIAL_WHEELS, KEYPAD_KEYS, SCENE_TABS } from './layout.js';
+import { ITEMS, OBJECTIVES, DIAL_SYMBOLS, MOTH_HEX, VIEW, ACHIEVEMENTS, ENDINGS } from './config.js';
+import { locksOpen, formatTime, hintReady, dialSymbols, has } from './state.js';
 
 export const BUTTONS = {
   journal: { x: 1010, y: 10, w: 118, h: 38, label: 'Journal (J)' },
   hint: { x: 1140, y: 10, w: 118, h: 38, label: 'Hint (H)' },
   close: { x: PANEL.x + PANEL.w - 58, y: PANEL.y + 14, w: 44, h: 38, label: '✕' },
 };
-export const INV_SLOTS = [0, 1, 2, 3, 4, 5].map((i) => ({ x: 332 + i * 104, y: 636, w: 92, h: 76 }));
+export const INV_SLOTS = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ x: 292 + i * 84, y: 636, w: 76, h: 76 }));
+export const ACH_BUTTON = { x: 1052, y: 664, w: 200, h: 34, label: '★ Achievements (A)' };
 
 export function drawHud(ctx, state, t) {
   ctx.fillStyle = '#10161f'; ctx.fillRect(0, 0, VIEW.w, VIEW.hudH);
@@ -24,9 +26,9 @@ export function drawHud(ctx, state, t) {
   text(ctx, OBJECTIVES[state.stage], 62, 43, { size: 13.5, colour: PAL.brassLight, weight: 500 });
   // lock pips
   const open = locksOpen(state);
-  text(ctx, 'LOCKS', 716, 21, { size: 11, colour: 'rgba(242,228,196,0.7)', align: 'center' });
-  for (let i = 0; i < 3; i++) {
-    const x = 678 + i * 38, y = 42;
+  text(ctx, 'LOCKS · 3 ROOMS', 716, 21, { size: 11, colour: 'rgba(242,228,196,0.7)', align: 'center' });
+  for (let i = 0; i < 5; i++) {
+    const x = 648 + i * 34, y = 42;
     circle(ctx, x, y, 13, i < open ? PAL.teal : '#2a3442');
     ctx.strokeStyle = PAL.brass; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.stroke();
@@ -61,13 +63,22 @@ export function drawInventory(ctx, state, t) {
     ctx.strokeStyle = item && state.selected === item ? PAL.teal : 'rgba(201,151,63,0.45)';
     ctx.lineWidth = item && state.selected === item ? 2.5 : 1.5; ctx.stroke();
     if (item) {
-      drawItemIcon(ctx, item, slot.x + slot.w / 2, slot.y + 30, 46);
-      text(ctx, ITEMS[item].name, slot.x + slot.w / 2, slot.y + 62, { size: 12, colour: PAL.cream, align: 'center' });
+      drawItemIcon(ctx, item, slot.x + slot.w / 2, slot.y + 28, 42);
+      text(ctx, ITEMS[item].name, slot.x + slot.w / 2, slot.y + 62, { size: 10.5, colour: PAL.cream, align: 'center' });
     } else {
       text(ctx, '·', slot.x + slot.w / 2, slot.y + 38, { size: 22, colour: 'rgba(242,228,196,0.25)', align: 'center' });
     }
   });
-  text(ctx, 'Esc closes · J journal', 1252, y0 + 72, { size: 12, colour: 'rgba(242,228,196,0.55)', align: 'right', weight: 500 });
+  // collectible counters + achievements button, right of the inventory
+  drawMoth(ctx, 1006, y0 + 20, 30, PAL.amber, t * 5);
+  text(ctx, `moths ${state.mothsFound.length}/7 · pages ${state.pagesFound.length}/5`, 1028, y0 + 20,
+    { size: 13, colour: PAL.cream, weight: 500 });
+  rr(ctx, ACH_BUTTON.x, ACH_BUTTON.y, ACH_BUTTON.w, ACH_BUTTON.h, 9);
+  ctx.fillStyle = '#22303f'; ctx.fill();
+  ctx.strokeStyle = PAL.brass; ctx.lineWidth = 1.8; ctx.stroke();
+  text(ctx, `★ Achievements ${state.achievements.length}/12 (A)`, ACH_BUTTON.x + ACH_BUTTON.w / 2, ACH_BUTTON.y + 18,
+    { size: 13.5, colour: PAL.cream, align: 'center' });
+  text(ctx, 'Esc closes · J journal · A achievements', 1252, y0 + 86, { size: 11.5, colour: 'rgba(242,228,196,0.55)', align: 'right', weight: 500 });
 }
 
 export function drawToast(ctx, state) {
@@ -114,7 +125,7 @@ export function drawDialOverlay(ctx, state, t) {
     text(ctx, '▲', wheel.x, wheel.y - wheel.r - 18, { size: 15, colour: PAL.amber, align: 'center' });
   });
   ctx.restore();
-  text(ctx, state.drawerOpen ? 'Open. Crank and note taken — lock 1 of 3.'
+  text(ctx, state.drawerOpen ? 'Open. Crank and note taken — lock 1 of 5.'
     : `It reads ${dialSymbols(state).join(' · ').toUpperCase()} — the moths wore these, left to right.`,
     PANEL.x + PANEL.w / 2, 512, { size: 16, colour: state.drawerOpen ? PAL.teal : PAL.cream, align: 'center', weight: 500 });
   // clue strip: the painting in miniature
@@ -148,7 +159,7 @@ export function drawKeypadOverlay(ctx, state, t) {
       { size: 24, colour: PAL.cream, align: 'center' });
   });
   ctx.restore();
-  text(ctx, state.safeOpen ? 'Open. Iron door key and moth lens taken — lock 2 of 3.'
+  text(ctx, state.safeOpen ? 'Open. Iron door key and moth lens taken — lock 2 of 5.'
     : 'Type 0–9 on the keyboard, or click. C clears.',
     PANEL.x + PANEL.w / 2, 574, { size: 15, colour: state.safeOpen ? PAL.teal : 'rgba(242,228,196,0.8)', align: 'center', weight: 500 });
 }
@@ -199,25 +210,77 @@ export function drawJournalOverlay(ctx, state) {
   }
 }
 
+export function drawSceneTabs(ctx, state, t) {
+  for (const tab of SCENE_TABS) {
+    const active = state.scene === tab.id;
+    const locked = tab.id === 'vault' && !has(state, 'glassKey');
+    rr(ctx, tab.x, tab.y, tab.w, tab.h, 9);
+    ctx.fillStyle = active ? '#2c3e33' : 'rgba(16,22,31,0.88)'; ctx.fill();
+    ctx.strokeStyle = active ? PAL.teal : locked ? 'rgba(201,151,63,0.4)' : PAL.brass;
+    ctx.lineWidth = active ? 2.5 : 1.6; ctx.stroke();
+    const done = tab.id === 'conservatory' && state.moonflowerOpen
+      || tab.id === 'vault' && state.gearLockOpen;
+    text(ctx, `${locked ? '🔒 ' : ''}${tab.label}${done ? ' ✓' : ''}`,
+      tab.x + tab.w / 2, tab.y + tab.h / 2 + 1,
+      { size: 14, colour: locked ? 'rgba(242,228,196,0.55)' : PAL.cream, align: 'center' });
+  }
+  text(ctx, '3 rooms · 5 locks · 7 moths · 12 achievements · 4 endings', 1252, 84,
+    { size: 12.5, colour: 'rgba(242,228,196,0.75)', align: 'right', weight: 500 });
+}
+
+export function drawBanner(ctx, state) {
+  if (!state.banner || state.elapsed > state.banner.until) return;
+  const w = Math.min(760, 70 + state.banner.text.length * 8.2);
+  const x = (VIEW.w - w) / 2, y = 106;
+  rr(ctx, x, y, w, 38, 12);
+  ctx.fillStyle = 'rgba(44,62,51,0.94)'; ctx.fill();
+  ctx.strokeStyle = PAL.teal; ctx.lineWidth = 2; ctx.stroke();
+  text(ctx, state.banner.text, VIEW.w / 2, y + 20, { size: 15.5, colour: PAL.cream, align: 'center' });
+}
+
+export function drawAchievementsOverlay(ctx, state) {
+  panelHeader(ctx, `Achievements · ${state.achievements.length}/12`,
+    'Moths, pages, locks and kindness — everything the house noticed.');
+  ACHIEVEMENTS.forEach((a, i) => {
+    const col = i % 2, row = Math.floor(i / 2);
+    const x = PANEL.x + 44 + col * 330, y = 196 + row * 62;
+    const got = state.achievements.includes(a.id);
+    rr(ctx, x, y, 312, 52, 10);
+    ctx.fillStyle = got ? '#22392e' : 'rgba(26,36,49,0.75)'; ctx.fill();
+    ctx.strokeStyle = got ? PAL.teal : 'rgba(201,151,63,0.35)'; ctx.lineWidth = 1.6; ctx.stroke();
+    text(ctx, got ? '★' : '☆', x + 24, y + 27, { size: 20, colour: got ? PAL.amber : 'rgba(242,228,196,0.4)', align: 'center' });
+    text(ctx, a.name, x + 46, y + 19, { size: 15, colour: got ? PAL.cream : 'rgba(242,228,196,0.55)' });
+    text(ctx, a.desc, x + 46, y + 39, { size: 12, colour: 'rgba(242,228,196,0.65)', weight: 500 });
+  });
+  text(ctx, `moths ${state.mothsFound.length}/7 · journal pages ${state.pagesFound.length}/5 · locks ${locksOpen(state)}/5 — endings wait at the moth door`,
+    PANEL.x + PANEL.w / 2, PANEL.y + PANEL.h - 26, { size: 13, colour: PAL.brassLight, align: 'center', weight: 500 });
+}
+
 export function drawEscapeCard(ctx, state, t) {
   if (!state.escaped || state.doorSwing < 0.85) return;
-  const x = 372, y = 196, w = 536, h = 300;
+  const ending = ENDINGS[state.ending || 'dawn'];
+  const x = 312, y = 150, w = 656, h = 392;
   panelShadow(ctx, x, y, w, h, 20);
-  drawMoth(ctx, x + w / 2, y + 62, 84, PAL.amber, t * 5);
-  text(ctx, 'OUT INTO THE DAWN', x + w / 2, y + 122, { size: 30, colour: PAL.cream, align: 'center' });
-  text(ctx, 'Three locks, one room, and the moths remembered everything.',
-    x + w / 2, y + 154, { size: 15, colour: PAL.brassLight, align: 'center', weight: 500 });
+  drawMoth(ctx, x + w / 2, y + 56, 84, PAL.amber, t * 5);
+  text(ctx, 'OUT INTO THE DAWN', x + w / 2, y + 112, { size: 30, colour: PAL.cream, align: 'center' });
+  text(ctx, ending.name, x + w / 2, y + 146, { size: 19, colour: PAL.teal, align: 'center' });
+  wrapText(ctx, ending.line, x + w / 2, y + 176, 560, 23,
+    { size: 15, colour: PAL.brassLight, align: 'center', weight: 500 });
   const stats = [
     ['Time', formatTime(state.escapeTime)],
     ['Moves', String(state.moves)],
-    ['Wrong tries', String(state.wrong)],
-    ['Hints', String(state.hintsUsed)],
+    ['Locks', `${locksOpen(state)}/5`],
+    ['Moths', `${state.mothsFound.length}/7`],
+    ['Pages', `${state.pagesFound.length}/5`],
+    ['★', `${state.achievements.length}/12`],
   ];
   stats.forEach(([label, value], i) => {
-    const sx = x + 76 + i * 128;
-    text(ctx, value, sx, y + 206, { size: 26, colour: PAL.teal, align: 'center' });
-    text(ctx, label.toUpperCase(), sx, y + 232, { size: 11.5, colour: 'rgba(242,228,196,0.7)', align: 'center' });
+    const sx = x + 66 + i * 106;
+    text(ctx, value, sx, y + 238, { size: 25, colour: PAL.teal, align: 'center' });
+    text(ctx, label.toUpperCase(), sx, y + 264, { size: 11.5, colour: 'rgba(242,228,196,0.7)', align: 'center' });
   });
-  text(ctx, 'Press R to be locked in again · J for the journal', x + w / 2, y + 270,
+  text(ctx, `wrong tries ${state.wrong} · hints ${state.hintsUsed} · three rooms, five locks, and the moths remembered everything`,
+    x + w / 2, y + 306, { size: 13.5, colour: 'rgba(242,228,196,0.8)', align: 'center', weight: 500 });
+  text(ctx, 'Press R to be locked in again · J journal · A achievements', x + w / 2, y + 348,
     { size: 13.5, colour: 'rgba(242,228,196,0.75)', align: 'center', weight: 500 });
 }

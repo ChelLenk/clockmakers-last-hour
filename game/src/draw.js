@@ -119,13 +119,19 @@ export function drawMoth(ctx, x, y, size, colour, flap = 0) {
 
 export function drawItemIcon(ctx, item, x, y, size = 44) {
   ctx.save(); ctx.translate(x, y);
-  if (item === 'brassKey' || item === 'ironKey') {
-    const c = item === 'brassKey' ? PAL.brassLight : '#b9c2cc';
+  if (item === 'brassKey' || item === 'ironKey' || item === 'glassKey') {
+    const c = item === 'brassKey' ? PAL.brassLight : item === 'glassKey' ? '#a8e6dd' : '#b9c2cc';
     ctx.strokeStyle = c; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.arc(-size * 0.28, 0, size * 0.22, 0, Math.PI * 2); ctx.stroke();
     line(ctx, -size * 0.08, 0, size * 0.42, 0, c, 5);
     line(ctx, size * 0.26, 0, size * 0.26, size * 0.22, c, 5);
     line(ctx, size * 0.42, 0, size * 0.42, size * 0.3, c, 5);
+  } else if (item === 'starChart') {
+    rr(ctx, -size * 0.42, -size * 0.34, size * 0.84, size * 0.68, 4);
+    ctx.fillStyle = '#16233f'; ctx.fill();
+    ctx.strokeStyle = PAL.brassLight; ctx.lineWidth = 2.5; ctx.stroke();
+    for (let i = 0; i < 9; i++) circle(ctx, -size * 0.3 + (i % 3) * size * 0.3, -size * 0.2 + Math.floor(i / 3) * size * 0.2, 2, PAL.cream);
+    drawMoth(ctx, 0, 0, size * 0.5, PAL.amber, 0.25);
   } else if (item === 'crank') {
     line(ctx, -size * 0.35, size * 0.3, -size * 0.35, -size * 0.1, PAL.brassLight, 6);
     line(ctx, -size * 0.35, -size * 0.1, size * 0.15, -size * 0.1, PAL.brassLight, 6);

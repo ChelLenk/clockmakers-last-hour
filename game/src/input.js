@@ -1,16 +1,30 @@
-// Input for The Clockmaker's Last Hour: mouse clicks on hotspots, inventory
+// Input for The Clockmaker's Last Hour: mouse clicks on hotspots in three
+// rooms, room tabs, collectible moths and journal pages, inventory
 // selection, overlay wheels and keys, plus keyboard (keypad digits, J
-// journal, H hint, Esc close, R restart). Translates gestures into the
-// puzzle intentions in puzzles.js; contains no puzzle answers itself.
+// journal, A achievements, H hint, Esc close, R restart, 1/2/3 rooms).
+// Translates gestures into the puzzle intentions in puzzles.js; contains no
+// puzzle answers itself.
 
-import { hotspotAt, DIAL_WHEELS, KEYPAD_KEYS, MOTH_DIALS } from './layout.js';
-import { BUTTONS, INV_SLOTS } from './hud.js';
-import { HINTS, ITEMS } from './config.js';
+import { hotspotAt, DIAL_WHEELS, KEYPAD_KEYS, MOTH_DIALS, SCENE_TABS, GEARS } from './layout.js';
+import { BUTTONS, INV_SLOTS, ACH_BUTTON } from './hud.js';
+import { HINTS, ITEMS, COLLECTIBLE_MOTHS, JOURNAL_PAGES } from './config.js';
 import { toast, hintReady } from './state.js';
 import { ensureAudio, sfx } from './audio.js';
 import * as P from './puzzles.js';
 
 function inRect(x, y, r) { return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; }
+
+function collectibleAt(state, x, y) {
+  for (const moth of COLLECTIBLE_MOTHS) {
+    if (moth.scene === state.scene && !state.mothsFound.includes(moth.id)
+      && Math.hypot(x - moth.x, y - moth.y) <= 34) return { kind: 'moth', item: moth, label: `${moth.name} — collect it` };
+  }
+  for (const page of JOURNAL_PAGES) {
+    if (page.scene === state.scene && !state.pagesFound.includes(page.id)
+      && Math.hypot(x - page.x, y - page.y) <= 32) return { kind: 'page', item: page, label: `${page.title} — read it` };
+  }
+  return null;
+}
 
 export function attachInput(canvas, state, restart) {
   function toGame(ev) {
@@ -23,10 +37,11 @@ export function attachInput(canvas, state, restart) {
 
   canvas.addEventListener('pointermove', (ev) => {
     const { x, y } = toGame(ev);
-    const spot = state.overlay ? null : hotspotAt(x, y);
+    const collectible = state.overlay ? null : collectibleAt(state, x, y);
+    const spot = state.overlay ? null : hotspotAt(x, y, state.scene);
     state.hover = spot ? spot.id : null;
-    canvas.style.cursor = spot || state.overlay ? 'pointer' : 'default';
-    canvas.title = spot ? spot.label : '';
+    canvas.style.cursor = spot || collectible || state.overlay ? 'pointer' : 'default';
+    canvas.title = collectible ? collectible.label : spot ? spot.label : '';
   });
 
   canvas.addEventListener('pointerdown', (ev) => {
@@ -40,8 +55,13 @@ export function attachInput(canvas, state, restart) {
     const key = ev.key.toLowerCase();
     if (key === 'escape') { state.overlay = null; return; }
     if (key === 'j') { state.overlay = state.overlay === 'journal' ? null : 'journal'; sfx.click(); return; }
+    if (key === 'a') { state.overlay = state.overlay === 'achievements' ? null : 'achievements'; sfx.click(); return; }
     if (key === 'h') { askHint(state); return; }
     if (key === 'r' && state.escaped) { restart(); return; }
+    if (!state.overlay && ['1', '2', '3'].includes(key)) {
+      P.enterScene(state, ['workshop', 'conservatory', 'vault'][Number(key) - 1]);
+      return;
+    }
     if (state.overlay === 'keypad') {
       if (/^[0-9]$/.test(key)) P.pressKeypad(state, key);
       else if (key === 'backspace') P.pressKeypad(state, 'C');
@@ -53,7 +73,7 @@ export function attachInput(canvas, state, restart) {
 
 export function askHint(state) {
   if (!hintReady(state)) {
-    toast(state, 'The room has not stalled yet. Look again — the clue is in plain sight.');
+    toast(state, 'The house has not stalled yet. Look again — the clue is in plain sight.');
     sfx.click();
     return;
   }
@@ -70,6 +90,9 @@ function click(state, x, y, restart) {
     state.overlay = state.overlay === 'journal' ? null : 'journal'; sfx.click(); return;
   }
   if (inRect(x, y, BUTTONS.hint)) { askHint(state); return; }
+  if (inRect(x, y, ACH_BUTTON)) {
+    state.overlay = state.overlay === 'achievements' ? null : 'achievements'; sfx.click(); return;
+  }
 
   // inventory selection
   for (let i = 0; i < INV_SLOTS.length; i++) {
@@ -95,18 +118,49 @@ function click(state, x, y, restart) {
       for (const key of KEYPAD_KEYS) if (inRect(x, y, key)) { P.pressKeypad(state, key.label); return; }
       return;
     }
-    return; // painting / journal: only the close button (or Esc)
+    return; // painting / journal / achievements: only the close button (or Esc)
   }
 
-  // door moth dials are clickable in the room itself
-  for (let i = 0; i < 3; i++) {
-    const d = MOTH_DIALS[i];
-    if (Math.hypot(x - d.x, y - d.y) <= d.r + 10) { P.turnMothDial(state, i); return; }
+  // room tabs
+  for (const tab of SCENE_TABS) {
+    if (inRect(x, y, tab)) { P.enterScene(state, tab.id); return; }
   }
 
-  const spot = hotspotAt(x, y);
+  // collectible moths and journal pages win over the furniture behind them
+  const collectible = collectibleAt(state, x, y);
+  if (collectible) {
+    if (collectible.kind === 'moth') P.collectMoth(state, collectible.item);
+    else P.collectPage(state, collectible.item);
+    return;
+  }
+
+  if (state.scene === 'workshop') {
+    // door moth dials are clickable in the room itself
+    for (let i = 0; i < 3; i++) {
+      const d = MOTH_DIALS[i];
+      if (Math.hypot(x - d.x, y - d.y) <= d.r + 10) { P.turnMothDial(state, i); return; }
+    }
+  }
+  if (state.scene === 'vault') {
+    for (let i = 0; i < 3; i++) {
+      const g = GEARS[i];
+      if (Math.hypot(x - g.x, y - g.y) <= g.r + 16) { P.turnGear(state, i); return; }
+    }
+  }
+
+  const spot = hotspotAt(x, y, state.scene);
   if (!spot) return;
   state.pulse[spot.id] = state.elapsed;
+  if (state.scene === 'conservatory') {
+    if (['fern', 'orchid', 'moonflower', 'cactus'].includes(spot.id)) P.waterPlant(state, spot.id);
+    else P.flavour(state, spot.id);
+    return;
+  }
+  if (state.scene === 'vault') {
+    if (spot.id.startsWith('gear')) P.turnGear(state, Number(spot.id.slice(4)));
+    else P.flavour(state, spot.id);
+    return;
+  }
   switch (spot.id) {
     case 'painting':
       if (state.selected === 'lens') { state.selected = null; P.useLensOnPainting(state); }

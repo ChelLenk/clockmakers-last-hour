@@ -1,17 +1,20 @@
-// Game state for The Clockmaker's Last Hour: one room, three locks, a chain
-// of clues that answer each other. Pure logic, no drawing — puzzles.js and
-// input.js mutate this, the art modules only read it.
+// Game state for The Clockmaker's Last Hour: three rooms (workshop,
+// conservatory, vault annex), five chained locks, seven collectible moths,
+// five journal pages, twelve achievements, four endings. Pure logic, no
+// drawing — puzzles.js and input.js mutate this, the art modules only read it.
 
-import { DIAL_SYMBOLS, MOTH_COLOURS, JOURNAL_SEED } from './config.js';
+import { DIAL_SYMBOLS, MOTH_COLOURS, JOURNAL_SEED, ACHIEVEMENTS } from './config.js';
 
 export function createState() {
   return {
     stage: 0,               // index into OBJECTIVES / HINTS
-    overlay: null,          // 'painting' | 'dial' | 'keypad' | 'journal' | 'help' | null
+    scene: 'workshop',      // 'workshop' | 'conservatory' | 'vault'
+    overlay: null,          // 'painting'|'dial'|'keypad'|'journal'|'achievements'|null
     inventory: [],          // item ids, in pickup order
     selected: null,         // selected inventory item id
     journal: [...JOURNAL_SEED],
     toast: null,            // { text, until } seconds on the game clock
+    banner: null,           // achievement banner { text, until }
     startedAt: 0,
     elapsed: 0,
     moves: 0,
@@ -20,17 +23,31 @@ export function createState() {
     lastProgressAt: 0,
     escaped: false,
     escapeTime: 0,
-    // room facts
+    ending: null,           // key into ENDINGS, set at the door
+    // workshop facts
     sawPainting: false,
     catMoved: false,
+    catPets: 0,
     rugLifted: false,
-    drawerOpen: false,
+    drawerOpen: false,      // lock 1
     clockCaseOpen: false,
     clockWound: false,
     paintingSwung: false,
-    safeOpen: false,
+    safeOpen: false,        // lock 2
     lensUsed: false,
-    doorOpen: false,
+    doorOpen: false,        // lock 5
+    // conservatory facts
+    waterSeq: 0,            // how many of WATER_ORDER watered in order
+    moonflowerOpen: false,  // lock 3
+    visitedConservatory: false,
+    // vault facts
+    visitedVault: false,
+    gears: [0, 0, 0],       // quarter-turns, mod 4
+    gearLockOpen: false,    // lock 4
+    // collectibles
+    mothsFound: [],         // ids into COLLECTIBLE_MOTHS (7)
+    pagesFound: [],         // ids into JOURNAL_PAGES (5)
+    achievements: [],       // ids into ACHIEVEMENTS (12)
     // lock wheels
     dial: [0, 0, 0],        // indices into DIAL_SYMBOLS (all 'moon' at rest)
     mothDial: [3, 3, 3],    // indices into MOTH_COLOURS (all 'rose' at rest)
@@ -52,11 +69,25 @@ export function give(state, item, journalLine) {
 }
 
 export function locksOpen(state) {
-  return (state.drawerOpen ? 1 : 0) + (state.safeOpen ? 1 : 0) + (state.doorOpen ? 1 : 0);
+  return (state.drawerOpen ? 1 : 0) + (state.safeOpen ? 1 : 0)
+    + (state.moonflowerOpen ? 1 : 0) + (state.gearLockOpen ? 1 : 0)
+    + (state.doorOpen ? 1 : 0);
 }
 
 export function toast(state, text, seconds = 3.2) {
   state.toast = { text, until: state.elapsed + seconds };
+}
+
+// Award an achievement once: banner up top, line in the journal.
+export function award(state, id) {
+  if (state.achievements.includes(id)) return false;
+  state.achievements.push(id);
+  const a = ACHIEVEMENTS.find((x) => x.id === id);
+  if (a) {
+    state.banner = { text: `★ Achievement — ${a.name}  (${state.achievements.length}/12)`, until: state.elapsed + 3.6 };
+    state.journal.push(`★ ${a.name}: ${a.desc}.`);
+  }
+  return true;
 }
 
 export function progress(state, stage) {

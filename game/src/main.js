@@ -1,16 +1,23 @@
-// The Clockmaker's Last Hour — a one-room escape game in a single frame:
-// a moth painting whose clue is in plain sight, a symbol-dial drawer
-// (lock 1), a crank-wound grandfather clock that tells the safe keypad its
-// code (lock 2), a moth lens, and a door whose three moth dials must fly
-// amber, violet, teal before the iron key turns (lock 3). Inventory and
-// journal along the bottom and top; hints only once the room has stalled.
+// The Clockmaker's Last Hour — a three-room escape game: the workshop (moth
+// painting clue, symbol-dial drawer lock 1, crank-wound clock telling the
+// safe keypad 0815 lock 2, moth lens), the conservatory (moonflower
+// watering latch lock 3 -> glass key), the vault annex (gear-lock lock 4 ->
+// star chart), and the moth door (amber, violet, teal + iron key, lock 5).
+// Seven collectible moths, five journal pages, twelve achievements and four
+// endings ride along; inventory and journal top and bottom, hints only once
+// the house has stalled.
 //
 // Static files, no network, no assets: every pixel and sound is code.
 
 import { createState } from './state.js';
 import { drawRoom, drawWindow, drawBookshelf, drawFireplace, drawRugAndCat, drawPlant, drawLampGlow, drawHover } from './art-room.js';
 import { drawPainting, drawClock, drawDesk, drawDoor } from './art-props.js';
-import { drawHud, drawInventory, drawToast, drawDialOverlay, drawKeypadOverlay, drawPaintingOverlay, drawJournalOverlay, drawEscapeCard } from './hud.js';
+import { drawConservatory, drawVault, drawCollectibles } from './art-rooms.js';
+import {
+  drawHud, drawInventory, drawToast, drawBanner, drawSceneTabs, drawDialOverlay,
+  drawKeypadOverlay, drawPaintingOverlay, drawJournalOverlay,
+  drawAchievementsOverlay, drawEscapeCard,
+} from './hud.js';
 import { attachInput } from './input.js';
 import { applyShot } from './shots.js';
 
@@ -59,25 +66,35 @@ function frame(nowMs) {
   }
   const t = frozen ? 12.5 : state.elapsed;
 
-  drawRoom(ctx, state, t);
-  drawWindow(ctx, state, t);
-  drawBookshelf(ctx, state, t);
-  drawFireplace(ctx, state, t);
-  drawPainting(ctx, state, t);
-  drawClock(ctx, state, t);
-  drawPlant(ctx, state, t);
-  drawDoor(ctx, state, t);
-  drawRugAndCat(ctx, state, t);
-  drawDesk(ctx, state, t);
-  drawLampGlow(ctx, state, t);
+  if (state.scene === 'conservatory') {
+    drawConservatory(ctx, state, t);
+  } else if (state.scene === 'vault') {
+    drawVault(ctx, state, t);
+  } else {
+    drawRoom(ctx, state, t);
+    drawWindow(ctx, state, t);
+    drawBookshelf(ctx, state, t);
+    drawFireplace(ctx, state, t);
+    drawPainting(ctx, state, t);
+    drawClock(ctx, state, t);
+    drawPlant(ctx, state, t);
+    drawDoor(ctx, state, t);
+    drawRugAndCat(ctx, state, t);
+    drawDesk(ctx, state, t);
+    drawLampGlow(ctx, state, t);
+  }
+  drawCollectibles(ctx, state, t);
   drawHover(ctx, state, t);
+  drawSceneTabs(ctx, state, t);
   drawHud(ctx, state, t);
   drawInventory(ctx, state, t);
   drawToast(ctx, state);
+  drawBanner(ctx, state);
   if (state.overlay === 'dial') drawDialOverlay(ctx, state, t);
   else if (state.overlay === 'keypad') drawKeypadOverlay(ctx, state, t);
   else if (state.overlay === 'painting') drawPaintingOverlay(ctx, state, t);
   else if (state.overlay === 'journal') drawJournalOverlay(ctx, state);
+  else if (state.overlay === 'achievements') drawAchievementsOverlay(ctx, state);
   drawEscapeCard(ctx, state, t);
 
   const line = state.toast && state.elapsed <= state.toast.until ? state.toast.text : '';
