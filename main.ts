@@ -1,16 +1,19 @@
 // The Clockmaker's Last Hour entry program (Node 22, standard library only):
-// hands in the one-room escape game in game/ — a moth painting with a clue
-// in plain sight, a symbol-dial drawer (lock 1), a crank-wound grandfather
-// clock that tells the safe keypad its code 0815 (lock 2), a moth lens, and
-// a door whose moth dials fly amber, violet, teal before the iron key turns
-// (lock 3), with inventory, journal and stall-only hints. Plain static files
-// a desktop browser loads offline (game/index.html and its ES modules, no
-// library and no network request). It copies game/ and screenshots/ from
-// beside this file to /output and writes /output/dossier.json, the summary
-// the judge reads, with the vendored make.fun library. The four screenshots
-// are real headless-Chromium renders of the game's own ?shot= scenes: the
-// room mid-escape (cover), the safe keypad, the drawer dial with its clue,
-// and the dawn escape.
+// hands in the three-room escape game in game/ — workshop (moth painting
+// clue in plain sight, symbol-dial drawer lock 1, crank-wound grandfather
+// clock telling the safe keypad its code 0815 lock 2, moth lens),
+// conservatory (moonflower watering latch lock 3 -> glass key), vault
+// annex (gear-lock II/I/III lock 4 -> star chart), and the moth door whose
+// dials fly amber, violet, teal before the iron key turns (lock 5). Seven
+// collectible moths, five journal pages, twelve achievements, four endings,
+// inventory, journal and stall-only hints. Plain static files a desktop
+// browser loads offline (game/index.html and its ES modules, no library and
+// no network request). It copies game/ and screenshots/ from beside this
+// file to /output and writes /output/dossier.json, the summary the judge
+// reads, with the vendored make.fun library. The four screenshots are real
+// headless-Chromium renders of the game's own ?shot= scenes: the workshop
+// mid-escape (cover), the conservatory moonflower in bloom, the vault
+// gear-lock, and the golden-hour escape.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
